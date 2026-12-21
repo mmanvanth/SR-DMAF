@@ -1,4 +1,9 @@
-import sys; sys.path.insert(0,'/home/claude/srdmaf')
+import os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+os.makedirs('fig', exist_ok=True)
+POLICIES = os.path.join(ROOT, 'results_policies.csv')
+if not os.path.exists(POLICIES): POLICIES = os.path.join(ROOT, 'results', 'results_policies.csv')
 import numpy as np, pandas as pd, networkx as nx, matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
@@ -87,7 +92,7 @@ ax.legend(frameon=False,fontsize=7,loc='upper left'); ax.spines[['top','right']]
 fig.tight_layout(pad=0.2); fig.savefig('fig/fig3_blastradius.png',dpi=DPI); plt.close(fig)
 
 # ---------- Fig 4: trade-off
-P=pd.read_csv('/home/claude/srdmaf/results_policies.csv'); P=P[P.eff_G==0.95]
+P=pd.read_csv(POLICIES); P=P[P.eff_G==0.95]
 short={'B1 naive detect-isolate':'B1','B2 uncertainty triage':'B2','B3 graduated only':'B3','SR-DMAF (full)':'SR-DMAF',
        'SR-DMAF w/o P1':'−P1','SR-DMAF w/o P2':'−P2','SR-DMAF w/o P3':'−P3','SR-DMAF w/o P4':'−P4','SR-DMAF no-graduated':'−grad.'}
 fig,axs=plt.subplots(1,2,figsize=(W,2.2))

@@ -1,25 +1,46 @@
 # SR-DMAF: reproducible experiments
 
-Everything reported in the paper is produced by these scripts.
+Code for "SR-DMAF: Cascade-Aware Self-Reflective Multi-Agent Verification for Automated Ransomware Containment"
+(WCSC 2027). Every number in the paper is produced by these scripts. `CODE_CHANGES.md` lists what changed for the
+camera-ready revision.
 
 ## Requirements
-Python 3.10+, numpy, pandas, scikit-learn, scipy, networkx, matplotlib. No GPU needed; the whole pipeline runs on one CPU core in about 15 minutes.
+Python 3.10+ and the packages in `requirements.txt` (`pip install -r requirements.txt`). No GPU is needed.
+The full pipeline takes about 30–60 minutes on a laptop.
 
 ## Data
-Download `ransom.csv` (Ransomware Dataset 2024, https://doi.org/10.5281/zenodo.13890887, Kaggle mirror: mexwell/ransomware-dataset-2024) and set the path in `exp_classify.py` (DATA) and `exp_srvl.py`.
+Download the Ransomware Dataset 2024 (https://doi.org/10.5281/zenodo.13890887; Kaggle mirror:
+mexwell/ransomware-dataset-2024), file `Final_Dataset_without_duplicate.csv` (MD5 9f3c9acf3e5d47799e5abe3d942448dc),
+and put it at `data/Final_Dataset_without_duplicate.csv`, or set the environment variable `SRDMAF_DATA` to its path.
+The dataset is not redistributed here.
 
 ## Run
-1. `python exp_classify.py` - removes the 24 label-conflicting hashes, builds the three feature views, trains agents A1-A4 and boosted trees under hash-grouped and leaky splits (5 seeds). Writes `results_classification.csv` and `store.pkl`.
-2. `python exp_srvl.py` - calibrates SRVL on validation data, rates every test decision, and runs the 20-topology cascade simulation for all policies and ablations. Writes `results_policies.csv`, `results_reliability.csv`, `results_calibration.csv`, `results_latency.json`.
-3. `python exp_sensitivity.py` - reuses the stored test predictions (no retraining) to repeat the containment experiment across 12 network variants (failure threshold, size, Tier-1 count, replicas, dependency density, weight range) and across assumed containment success rates. Writes `results_sensitivity_topology.csv` and `results_sensitivity_efficacy.csv` (Tables 6 and 7 of the paper).
-4. `python exp_calibration.py` - computes the expected calibration error, Brier scores and reliability-diagram bins of A4 (single pass vs. Monte Carlo mean) from the stored predictions, and the exact percentage reductions reported in the paper. Writes `results_calibration_ece.csv` and `results_reliability_diagram.json` (Table 4).
-5. `python exp_riskscore.py` - ablation of the blast-radius risk score components, fitted versus hand-set weights on held-out networks, and operating metrics at tau_d (Table 7). Writes `results_riskscore.json`.
-6. `python exp_stats_side.py` - paired bootstrap significance test (SR-DMAF vs. naive isolation), seed standard deviations for Tables 5, 8 and 9, and the side-effect sensitivity of graduated actions. Writes `results_stats_side.json`.
-7. `figures/*.py` - regenerate Figs. 1-4 (fig3 is produced by `fig3_and_legacy.py`; its fig1/fig2/fig4 outputs are superseded by the dedicated scripts).
+Run everything with `run_all.bat` (Windows) or `./run_all.sh` (Linux/macOS), or step by step from this folder:
+
+| Step | Script | Produces | Used in the paper |
+|---|---|---|---|
+| 1 | `exp_classify.py` | `results_dataset_counts.csv`, `results_classification.csv`, `store.pkl` | Sect. 5.1 (unique-binary counts), Table 2, Sect. 6.1 (binary-level and binary-weighted results) |
+| 2 | `exp_srvl.py` | `results_policies.csv`, `results_reliability.csv`, `results_calibration.csv`, `results_latency.json` | Table 3, Sect. 6.1 (reliability levels) |
+| 3 | `exp_sensitivity.py` | `results_sensitivity_topology.csv`, `results_sensitivity_efficacy.csv` | Sect. 6.4 (success rates, twelve network variants) |
+| 4 | `exp_calibration.py` | `results_calibration_ece.csv`, `results_reliability_diagram.json` | Sect. 6.1 (calibration error) |
+| 5 | `exp_riskscore.py` | `results_riskscore.json` | Sect. 6.3 (risk-score evaluation, veto metrics at tau_d) |
+| 6 | `exp_stats_side.py` | `results_stats_side.json` | Sect. 6.4 (side effects of graduated actions) |
+| 7 | `exp_reviewer.py` | `results_reviewer*.csv`, `results_reviewer.json` | Table 3 (GBM rows), Table 4, Sect. 6.2 (cluster-bootstrap CIs), Sect. 6.3 (unseen and scale-free networks) |
+
+Steps 2–7 reuse the predictions stored by step 1 and do not retrain the agents. `results/` holds the exact result
+files reported in the paper. `exp_stats_side.py` also reports the alert-level bootstrap of the submitted version;
+the paper's confidence intervals now come from the cluster bootstrap in `exp_reviewer.py`.
+
+## Figures
+Run from this folder, e.g. `python figures/fig2.py`; images are written to `fig/`. Fig. 1 of the paper (architecture)
+is `figures/fig2.py`. The other scripts (`fig1.py`, `fig4.py`, `fig_riskscore.py`, `fig3_and_legacy.py`) draw figures
+of the submitted version that were folded into the text of the final paper.
 
 ## Files
-- `core.py` - feature views, numpy MC-dropout MLP, topology generator, cascade model (Eq. 1), blast radius (Eq. 4)
-- `results/` - the exact result files used in the paper
+- `core.py` – feature views, numpy MC-dropout MLP, topology generator, cascade model (Eq. 1), blast radius (Eq. 4)
+- `results/` – the result files used in the paper
 
-## Modelling assumptions (see paper, Sect. 5.3; sensitivity in Sect. 6.5)
-Efficacy of actions: T4 = 1.0, T1+T2+T3 = e_G (0.95; sensitivity 0.80-1.00), T1 alone = 0.80. Graduated actions keep dependency edges. Cascade threshold theta = 0.5. tau_d = 0.40.
+## Modelling assumptions (paper Sect. 5.2; sensitivity in Sect. 6.4)
+Efficacy of actions: T4 = 1.0, T1+T2+T3 = e_G (0.95; varied 0.70–1.00), T1 alone = 0.80 (varied 0.60–0.90).
+Graduated actions keep dependency edges. Cascade threshold theta = 0.5. tau_d = 0.40. Analyst delay and lateral
+movement are exponential with means m in {15, 60, 240} min and s in {30, 60, 120} min.

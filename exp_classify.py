@@ -1,11 +1,12 @@
-import json, time, pickle, numpy as np, pandas as pd
+import json, os, time, pickle, numpy as np, pandas as pd
 from sklearn.model_selection import GroupShuffleSplit, StratifiedShuffleSplit
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, matthews_corrcoef, roc_auc_score
 from sklearn.ensemble import HistGradientBoostingClassifier
 from core import load, static_view, behav_view, net_view, MCDropoutMLP
 
-DATA = "/mnt/user-data/uploads/ransom.csv"
+DATA = os.environ.get("SRDMAF_DATA", "data/Final_Dataset_without_duplicate.csv")
+N_GBM = int(os.environ.get("SRDMAF_N_GBM", 5))      # members of the GBM ensemble (reviewer point 4)
 df, info = load(DATA)
 Xs, Xb, Xn = static_view(df), behav_view(df), net_view(df)
 views = {"static": Xs.values, "behaviour": Xb.values, "network": Xn.values}
@@ -14,17 +15,31 @@ fams = sorted(df.Family.unique(), key=lambda f: (f != "Benign", f))  # Benign = 
 fidx = {f: i for i, f in enumerate(fams)}
 y = df.Family.map(fidx).values
 C = len(fams)
+md5 = df.md5.values
 ransom_fams = sorted(df[df.Category == "Ransomware"].Family.unique())
 info.update({"n_static": Xs.shape[1], "n_behaviour": Xb.shape[1], "n_network": Xn.shape[1], "n_classes": C,
              "families": fams, "ransomware_families": ransom_fams})
 print(json.dumps({k: v for k, v in info.items() if k not in ("families",)}, indent=1))
 macro = lambda a, b: f1_score(a, b, average="macro")
 
+# ---------- Reviewer point 3: class counts at the unique-binary level (after conflict removal) ----------
+rows_per_md5 = df.groupby("md5").size()
+cnt = []
+for level in ("Class", "Category", "Family"):
+    g = df.groupby(level).agg(rows=("md5", "size"), unique_binaries=("md5", "nunique"))
+    g["rows_per_binary_mean"] = g.rows / g.unique_binaries
+    g["rows_per_binary_max"] = df.groupby(level).md5.apply(lambda s: s.value_counts().max())
+    g = g.reset_index().rename(columns={level: "value"}); g.insert(0, "level", level); cnt.append(g)
+cnt = pd.concat(cnt); cnt.to_csv("results_dataset_counts.csv", index=False)
+print(cnt.to_string(index=False))
+print("binaries with >1 row:", int((rows_per_md5 > 1).sum()), "of", len(rows_per_md5),
+      "| max rows for one binary:", int(rows_per_md5.max()))
+
 
 def split(kind, seed):
     idx = np.arange(len(df))
     if kind == "group":
-        g = df.md5.values
+        g = md5
         tr, rest = next(GroupShuffleSplit(1, test_size=0.30, random_state=seed).split(idx, y, g))
         va, te = next(GroupShuffleSplit(1, test_size=0.50, random_state=seed).split(rest, y[rest], g[rest]))
         return tr, rest[va], rest[te]
@@ -44,11 +59,31 @@ def metrics(yt, P):
             "ransom_fam_macroF1": f1_score(yt[rt], pred[rt], labels=[fidx[f] for f in ransom_fams], average="macro")}
 
 
+def metrics_unique(yt, P, h):
+    """Reviewer point 3: test metrics with every binary counted once (mean probability over its rows)."""
+    d = pd.DataFrame(P); d["h"] = h; d["y"] = yt
+    g = d.groupby("h")
+    Pu = g[list(range(P.shape[1]))].mean().values
+    yu = g["y"].first().values
+    return {f"u_{k}": v for k, v in metrics(yu, Pu).items()} | {"n_test_rows": len(yt), "n_test_binaries": len(yu)}
+
+
+def binary_weights(idx):
+    """Weight 1/(rows of the binary in this partition): every training binary gets the same total weight."""
+    c = pd.Series(md5[idx]).map(pd.Series(md5[idx]).value_counts()).values
+    return 1.0 / c
+
+
+def report(r):
+    print({k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()}, flush=True)
+
+
 results, store = [], {}
 for kind in ["group", "leaky"]:
     for seed in range(5):
         tr, va, te = split(kind, seed)
-        assert kind == "leaky" or not set(df.md5.values[tr]) & set(df.md5.values[te])
+        assert kind == "leaky" or not set(md5[tr]) & set(md5[te])
+        uq = (lambda P: metrics_unique(y[te], P, md5[te])) if kind == "group" else (lambda P: {})
         out = {}
         for name, X in views.items():
             sc = StandardScaler().fit(X[tr])
@@ -57,22 +92,51 @@ for kind in ["group", "leaky"]:
             t0 = time.time()
             m.fit(Xtr, y[tr], Xva, y[va], C, metric=macro)
             P = m.predict_proba(Xte)
-            r = {"split": kind, "seed": seed, "model": f"MLP-{name}", **metrics(y[te], P), "train_s": time.time() - t0}
-            results.append(r)
-            print({k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()}, flush=True)
+            r = {"split": kind, "seed": seed, "model": f"MLP-{name}", **metrics(y[te], P), **uq(P), "train_s": time.time() - t0}
+            results.append(r); report(r)
             if kind == "group":
                 out[name] = {"model": m, "scaler": sc, "Pva": m.predict_proba(Xva), "Pte": P,
                              "MCva": m.mc_proba(Xva, 50) if name == "fused" else None,
                              "MCte": m.mc_proba(Xte, 50) if name == "fused" else None}
+            if kind == "group" and name == "fused":
+                # Reviewer point 3: same agent, but every training binary weighted equally (1/rows per binary)
+                mw = MCDropoutMLP(X.shape[1], C, seed=seed)
+                mw.fit(Xtr, y[tr], Xva, y[va], C, metric=macro, sample_weight=binary_weights(tr))
+                r = {"split": kind, "seed": seed, "model": "MLP-fused-binaryweighted", **metrics(y[te], mw.predict_proba(Xte)),
+                     **uq(mw.predict_proba(Xte))}
+                results.append(r); report(r)
+        XF = views["fused"]
         hgb = HistGradientBoostingClassifier(max_iter=300, random_state=seed, class_weight="balanced")
-        hgb.fit(views["fused"][tr], y[tr])
-        r = {"split": kind, "seed": seed, "model": "HGB-fused", **metrics(y[te], hgb.predict_proba(views["fused"][te]))}
-        results.append(r)
-        print({k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()}, flush=True)
+        hgb.fit(XF[tr], y[tr])
+        P = hgb.predict_proba(XF[te])
+        r = {"split": kind, "seed": seed, "model": "HGB-fused", **metrics(y[te], P), **uq(P)}
+        results.append(r); report(r)
         if kind == "group":
+            hw = HistGradientBoostingClassifier(max_iter=300, random_state=seed, class_weight="balanced")
+            hw.fit(XF[tr], y[tr], sample_weight=binary_weights(tr))
+            P = hw.predict_proba(XF[te])
+            r = {"split": kind, "seed": seed, "model": "HGB-fused-binaryweighted", **metrics(y[te], P), **uq(P)}
+            results.append(r); report(r)
+            # Reviewer point 4: GBM ensemble (bootstrap over training BINARIES) -> mean and variance for SRVL's P2
+            rng = np.random.default_rng(1000 + seed)
+            ub = np.unique(md5[tr])
+            MCva, MCte = [], []
+            for k in range(N_GBM):
+                pick = pd.Series(rng.choice(ub, len(ub), replace=True)).value_counts()
+                wts = pd.Series(md5[tr]).map(pick).fillna(0).values * binary_weights(tr)
+                keep = wts > 0
+                g = HistGradientBoostingClassifier(max_iter=300, random_state=seed * 100 + k, class_weight="balanced")
+                g.fit(XF[tr][keep], y[tr][keep], sample_weight=wts[keep])
+                Pv, Pt = np.zeros((len(va), C)), np.zeros((len(te), C))
+                Pv[:, g.classes_] = g.predict_proba(XF[va]); Pt[:, g.classes_] = g.predict_proba(XF[te])
+                MCva.append(Pv); MCte.append(Pt)
+            MCva, MCte = np.stack(MCva), np.stack(MCte)
+            r = {"split": kind, "seed": seed, "model": f"HGB-ensemble{N_GBM}-fused", **metrics(y[te], MCte.mean(0)), **uq(MCte.mean(0))}
+            results.append(r); report(r)
+            out["gbm"] = {"MCva": MCva, "MCte": MCte}
             store[seed] = {"tr": tr, "va": va, "te": te, "agents": out}
 
 pd.DataFrame(results).to_csv("results_classification.csv", index=False)
 with open("store.pkl", "wb") as f:
     pickle.dump({"store": store, "y": y, "fams": fams, "ransom_fams": ransom_fams, "info": info,
-                 "md5": df.md5.values, "category": df.Category.values}, f)
+                 "md5": md5, "category": df.Category.values}, f)

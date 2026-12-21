@@ -1,0 +1,46 @@
+{
+ "point6_cluster_bootstrap": {
+  "B": 2000,
+  "resampled": [
+   "evaluation seeds",
+   "unique test binaries",
+   "network instances"
+  ],
+  "benign_action_B1": 0.01218892839004571,
+  "benign_action_B1_ci": [
+   0.0076578637141850705,
+   0.01749038209941551
+  ],
+  "benign_action_SR": 0.0011427120365667851,
+  "benign_action_SR_ci": [
+   0.0,
+   0.003087247930254076
+  ],
+  "benign_reduction": 0.90625,
+  "benign_reduction_ci": [
+   0.7585872112487445,
+   1.0
+  ],
+  "CFR_B1": 0.020449172968359595,
+  "CFR_B1_ci": [
+   0.015500035545339361,
+   0.025662116635183873
+  ],
+  "CFR_SR": 0.001082025242103148,
+  "CFR_SR_ci": [
+   0.0008052861184375714,
+   0.0014043905848293721
+  ],
+  "CFR_reduction": 0.9470870903298958,
+  "CFR_reduction_ci": [
+   0.9265459425688611,
+   0.9622992562692972
+  ],
+  "p_one_sided_benign": 0.0,
+  "p_one_sided_CFR": 0.0
+ },
+ "point4_table": "results_reviewer_gbm_policies.csv",
+ "point5_table": "results_reviewer_delay.csv",
+ "point7a_table": "results_reviewer_threshold_networks.csv",
+ "point7b_table": "results_reviewer_prevalence.csv"
+}

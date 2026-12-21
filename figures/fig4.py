@@ -1,7 +1,13 @@
+import os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+os.makedirs('fig', exist_ok=True)
+POLICIES = os.path.join(ROOT, 'results_policies.csv')
+if not os.path.exists(POLICIES): POLICIES = os.path.join(ROOT, 'results', 'results_policies.csv')
 import numpy as np, pandas as pd, matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 plt.rcParams.update({'font.family':'serif','font.serif':['DejaVu Serif'],'font.size':6.5,'axes.linewidth':0.5})
-P=pd.read_csv('/home/claude/srdmaf/results_policies.csv'); P=P[P.eff_G==0.95]
+P=pd.read_csv(POLICIES); P=P[P.eff_G==0.95]
 pols=['B1 naive detect-isolate','B2 uncertainty triage','B3 graduated only','SR-DMAF (full)']
 lab=['B1','B2','B3','SR-DMAF']; col=['#b22222','#d98c00','#6d8fbf','#2e7d32']
 fig,axs=plt.subplots(1,3,figsize=(4.8,1.75))

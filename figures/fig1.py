@@ -1,3 +1,9 @@
+import os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+os.makedirs('fig', exist_ok=True)
+POLICIES = os.path.join(ROOT, 'results_policies.csv')
+if not os.path.exists(POLICIES): POLICIES = os.path.join(ROOT, 'results', 'results_policies.csv')
 import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch

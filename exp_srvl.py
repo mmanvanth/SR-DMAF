@@ -150,7 +150,7 @@ for seed, D in store.items():
 D = store[0]; A = D["agents"]
 import pandas as _pd
 from core import load, static_view, behav_view, net_view
-df, _ = load("/mnt/user-data/uploads/ransom.csv")
+import os; df, _ = load(os.environ.get("SRDMAF_DATA", "data/Final_Dataset_without_duplicate.csv"))
 Xv = {"static": static_view(df).values, "behaviour": behav_view(df).values, "network": net_view(df).values}
 Xv["fused"] = np.hstack([Xv["static"], Xv["behaviour"], Xv["network"]])
 ids = D["te"][:300]

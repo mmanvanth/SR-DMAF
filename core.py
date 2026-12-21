@@ -1,5 +1,5 @@
 """SR-DMAF reproducible core: feature views, numpy MC-dropout MLP, cascade model.
-Dataset: Ransomware Dataset 2024 (Zenodo 10.5281/zenodo.13890887), file ransom.csv.
+Dataset: Ransomware Dataset 2024 (Zenodo 10.5281/zenodo.13890887), file Final_Dataset_without_duplicate.csv.
 """
 import ast, numpy as np, pandas as pd, networkx as nx
 
@@ -102,9 +102,11 @@ class MCDropoutMLP:
         P /= P.sum(1, keepdims=True)
         return P, acts, masks
 
-    def _step(self, X, Y1h, cw):
+    def _step(self, X, Y1h, cw, sw=None):
         P, acts, masks = self._forward(X, True)
         w = (Y1h * cw).sum(1, keepdims=True)
+        if sw is not None:
+            w = w * sw[:, None]
         g = (P - Y1h) * w / len(X)
         gW, gb = [None] * len(self.W), [None] * len(self.b)
         for i in range(len(self.W) - 1, -1, -1):
@@ -124,8 +126,10 @@ class MCDropoutMLP:
             vh = self.v[k] / (1 - 0.999 ** self.t)
             pp -= self.lr * mh / (np.sqrt(vh) + 1e-8)
 
-    def fit(self, X, y, Xv, yv, n_cls, epochs=80, bs=256, patience=10, metric=None):
+    def fit(self, X, y, Xv, yv, n_cls, epochs=80, bs=256, patience=10, metric=None, sample_weight=None):
+        """sample_weight (optional): per-row weights, e.g. 1/rows-per-binary so that every binary counts once."""
         Y1h = np.eye(n_cls)[y]
+        sw = None if sample_weight is None else np.asarray(sample_weight, float) / np.mean(sample_weight)
         cnt = np.bincount(y, minlength=n_cls).astype(float)
         cw = np.where(cnt > 0, np.sqrt(cnt.sum() / (n_cls * np.maximum(cnt, 1))), 0.0)
         best, best_state, bad = -1, None, 0
@@ -133,7 +137,7 @@ class MCDropoutMLP:
             idx = self.rng.permutation(len(X))
             for s in range(0, len(X), bs):
                 j = idx[s:s + bs]
-                self._step(X[j], Y1h[j], cw)
+                self._step(X[j], Y1h[j], cw, None if sw is None else sw[j])
             score = metric(yv, self.predict_proba(Xv).argmax(1))
             if score > best + 1e-4:
                 best, bad = score, 0
