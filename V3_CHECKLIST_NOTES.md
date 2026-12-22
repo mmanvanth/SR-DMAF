@@ -14,6 +14,8 @@ own summary of it.
 | 2 (ransomware-only) | SR-DMAF 84.4% ransomware containment, B1 98.9%; CFR 1.16% -> 0.06% | **Yes, exact match** | `results_ransomware_only.csv`: SR-DMAF 84.407%, B1 98.913%, CFR 1.160% -> 0.061% |
 | 4 (90% T4 success) | B1 89.3%, SR-DMAF 79.8% | **Yes, exact match** | `results_isolation_success.csv` (uniform scenario): B1 89.336%, SR-DMAF 79.796%; the eT4=1.00 row also re-confirms Table 3's 99.26%/86.52% |
 | 6 (Tier-1 rule) | Not in the V3 text; a reviewer-requested new comparison | **Done** | `results_tier1_veto.csv`: 0 disagreements in 30,702 compared alerts -- the two rules are identical on this network family because tau_d = 0.40 happens to fall exactly between the base network's Tier-2 (max R = 0.196) and Tier-1 (min R = 0.625) ranges, so "R > tau_d" and "host is Tier-1" pick out the same hosts here |
+| 7 (A3 validation macro-F1) | "A3 is excluded because it had the lowest family macro-F1 on the validation data (23.4%)" | **Yes, exact match** | `results_classification_validation.csv`: MLP-network (A3) validation-set family macro-F1 = **23.40%**, mean over 5 seeds -- distinct from Table 2's 23.16%, which is the same view's *test*-set figure |
+| 8 (GBM SAR / P(cascade) / Tier-1 SAR) | Not previously exported; a reviewer-requested addition to the public GBM summary | **Done** | `results_reviewer_gbm_policies.csv` now reports SAR and P(cascade) for every policy/scenario row (MLP and GBM alike); the `tier1` scenario rows are "Tier-1 SAR". SR-DMAF (GBM detector): 99.90% SAR / 4.44% P(cascade) uniform-host, 100.00% SAR / 0% P(cascade) Tier-1-host |
 
 ### Scale-free recalibration: the measured trade-off
 `exp_scalefree_recalibration.py` fits two recalibration criteria on a disjoint set of 20 calibration
@@ -37,6 +39,24 @@ scale-free graphs (seeds 3000-3019) and applies them unchanged to the 20 test gr
 Recalibrating on scale-free graphs is not a free improvement: catching more harmful hosts there means
 accepting a much higher false-veto rate. These are the measured results; nothing here has been adjusted to
 match any other number. `results_scalefree_recalibration.csv` has the full per-threshold figures.
+
+### Threshold-consistency fix (P1 evidence vote)
+`exp_srvl.py` and `exp_sensitivity.py` calibrate each view's Youden threshold with `sklearn.roc_curve`, whose
+TPR/FPR convention counts a score *at or above* the cutoff as positive, but the P1 evidence-sufficiency vote
+compared each score to its threshold with a strict `>`. Both files were changed to `>=` to match. Rerunning the
+full pipeline after the fix reproduces every previously-reported number exactly (the full-feature classification,
+sandbox-ablation, ransomware-only and Tier-1-rule-disagreement numbers above are all unchanged): with continuous
+float scores, an exact tie against a float threshold essentially never occurs, so the fix changes the convention
+without changing any observed outcome. Small (<0.2 percentage point) differences seen between separate reruns of
+the network-simulation scripts (`exp_isolation_success.py`, `results_policies.csv`, etc.) are pre-existing
+run-to-run floating-point noise from multi-threaded BLAS during `MCDropoutMLP` retraining, not from this fix --
+confirmed by checking that files whose generating script was not touched this round vary by the same order of
+magnitude between runs.
+
+### Disagreements-CSV header fix
+`results_tier1_veto_disagreements.csv` previously came out byte-empty (not even a header row) whenever there were
+zero disagreements, which is indistinguishable from a script that crashed before writing anything. It now always
+has its column header, with zero data rows when the two rules agree on every alert (the case on these networks).
 
 ## 1. Sandbox feature removal (`exp_ablation_sandbox.py`)
 - **What changed.** A4 (the fused detector) is retrained with four columns removed from the behavioural view:

@@ -20,7 +20,7 @@ works if the executable bit was lost in transit), or step by step from this fold
 
 | Step | Script | Produces | Used in the paper |
 |---|---|---|---|
-| 1 | `exp_classify.py` | `results_dataset_counts.csv`, `results_classification.csv`, `results_classification_validation.csv`, `store.pkl` | Sect. 5.1 (unique-binary counts), Table 2, Sect. 6.1 (binary-level and binary-weighted results); the validation file supports Sect. 4.2's statement that A3 (network view) is excluded for its validation-set family macro-F1 |
+| 1 | `exp_classify.py` | `results_dataset_counts.csv`, `results_classification.csv`, `results_classification_validation.csv`, `store.pkl` | Sect. 5.1 (unique-binary counts), Table 2, Sect. 6.1 (binary-level and binary-weighted results); the validation file supports Sect. 4.2's statement that A3 (network view) is excluded for its validation-set family macro-F1: 23.40% measured, matching the paper's "23.4%" |
 | 2 | `exp_srvl.py` | `results_policies.csv`, `results_reliability.csv`, `results_calibration.csv`, `results_latency.json` | Table 3, Sect. 6.1 (reliability levels) |
 | 3 | `exp_sensitivity.py` | `results_sensitivity_topology.csv`, `results_sensitivity_efficacy.csv` | Sect. 6.4 (success rates, twelve network variants) |
 | 4 | `exp_calibration.py` | `results_calibration_ece.csv`, `results_reliability_diagram.json` | Sect. 6.1 (calibration error) |
