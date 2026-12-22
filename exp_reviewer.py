@@ -95,12 +95,19 @@ def per_alert(prep, pol, facts, seed, scen="uniform"):
 
 
 def summarise(x, w=None):
-    mal = x["y"] != 0; a = x["a"]; w = np.ones(len(a)) if w is None else w
+    """CFR and SAR follow exp_srvl.outcomes(): CFR = mean fraction of other hosts that stop serving per
+    alert; SAR = mean fraction of benign hosts still serving (59 benign hosts for a malicious target, 60
+    otherwise). P_cascade = share of alerts causing any cascade at all (cfr > 0), the event-frequency
+    counterpart to CFR's expected magnitude."""
+    mal = x["y"] != 0; a = x["a"]; w = np.ones(len(a)) if w is None else w; n = x["n"]
     e = np.select([a == "T4", a == "G", a == "T1"], [1.0, EG, ET1], 0.0)
-    act = np.isin(a, ["T4", "G", "T1"]); cfr = np.where(a == "T4", x["casc"], 0.0)
+    act = np.isin(a, ["T4", "G", "T1"]); hard = a == "T4"; cfr = np.where(hard, x["casc"], 0.0)
+    lost = np.where(mal, cfr * (n - 1), cfr * (n - 1) + hard)
     wm = lambda v, m: float(np.sum(v[m] * w[m]) / np.sum(w[m]))
     return {"containment": wm(e, mal), "deferred_mal": wm((a == "defer").astype(float), mal),
-            "benign_action": wm(act.astype(float), ~mal), "CFR": wm(cfr, np.ones(len(a), bool))}
+            "benign_action": wm(act.astype(float), ~mal), "CFR": wm(cfr, np.ones(len(a), bool)),
+            "P_cascade": wm((cfr > 0).astype(float), np.ones(len(a), bool)),
+            "SAR": wm(1 - lost / (n - mal), np.ones(len(a), bool))}
 
 
 # ================================================================== point 4: GBM containment baseline

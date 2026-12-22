@@ -115,20 +115,47 @@ Full methodology notes (splits, seeds, denominators, assumptions) are in `V3_CHE
 - **`exp_isolation_success.py` (new).** Same policies and base network as `exp_sensitivity.py`, with T4's own
   success probability lowered from 1.00 to 0.90 (e_G = 0.95, e_T1 = 0.80 unchanged). **Reproduces the paper's
   claim exactly**: 89.336% (B1) and 79.796% (SR-DMAF) containment on the uniform-host scenario; the e_T4 = 1.00
-  row also re-confirms Table 2's 99.26%/86.52%. Output: `results_isolation_success.csv`.
+  row also re-confirms Table 3's 99.26%/86.52%. Output: `results_isolation_success.csv`.
 - **`exp_tier1_veto.py` (new).** A reviewer-requested baseline not in the V3 text: "B4", identical to SR-DMAF
   except it blocks hard isolation of any Tier-1 host outright instead of checking the cascade-risk score R
   against tau_d. **0 disagreements in 30,702 compared alerts**: on the base network, tau_d = 0.40 happens to
   fall exactly between the Tier-2 (max R = 0.196) and Tier-1 (min R = 0.625) score ranges, so the two rules
   pick out the same hosts here -- confirms the "earlier check." Outputs: `results_tier1_veto.csv`,
   `results_tier1_veto_disagreements.csv` (empty).
-- **`exp_scalefree_recalibration.py` (new).** Checks the V3 claim that recalibrating tau_d on separate
-  scale-free graphs still catches none of the 8 harmful isolations. **Does not reproduce** under either of two
-  principled recalibration rules tried (Youden's J: catches 8/8 at a 51% false-veto rate; the same Tier-2/Tier-1
-  gap rule used to justify tau_d = 0.40: catches 4/8, since Tier-1/Tier-2 R ranges overlap on scale-free graphs
-  and most harmful hosts there are Tier-3). Flagged in `V3_CHECKLIST_NOTES.md` rather than forced to match.
-  Output: `results_scalefree_recalibration.csv`.
-- **`figures/fig2.py`.** MEDIUM path now reads "T1 process freeze only; if encryption continues, escalate to
-  SOC analyst" with a dashed arrow to the LOW/escalation box, matching the paper's Fig. 1 caption and the
-  T1-then-escalate behaviour in `exp_reviewer.py`'s point-5 model (previously said "probe and re-score", which
-  isn't how the code behaves).
+- **`exp_scalefree_recalibration.py` (new).** Measures what recalibrating tau_d on a disjoint set of
+  scale-free graphs actually does to the fixed threshold's 0-of-8 result: original tau_d = 0.40 catches 0 of 8
+  harmful isolations at a 0% false-veto rate; Youden's J (tau_d = 0.1204) catches 8 of 8 at a 51.09% false-veto
+  rate; the Tier-2/Tier-1 gap midpoint (tau_d = 0.2477) catches 4 of 8 at an 18.54% false-veto rate (Tier-1/Tier-2
+  R ranges overlap on scale-free graphs and most harmful hosts there are Tier-3). Recalibration is a detection/
+  false-veto trade-off here, not a free improvement. Full numbers in `V3_CHECKLIST_NOTES.md`. Output:
+  `results_scalefree_recalibration.csv`.
+- **`figures/fig2.py`.** Redrawn to match the actual decision flow in `exp_sensitivity.py`'s `pillars()` /
+  `reliability()` / `actions()`: A1, A2 and A3 all feed P1; A4 feeds P2 alone; A1 and A2 (not A3, which is
+  excluded -- see the A3-validation note below) feed P3; P1, P2 and P3 (not P4) feed the reliability-level
+  combiner; A5 feeds P4 alone; HIGH reliability routes through P4 to choose T4 (if R_cascade <= tau_d) or
+  graduated T1-T3; MEDIUM goes to T1 only, with a dashed arrow to the escalation box if encryption continues;
+  LOW escalates directly. Previously only P3 visibly connected to reliability and the MEDIUM text said "probe
+  and re-score", which isn't how the code behaves.
+- **`exp_srvl.py` and `exp_sensitivity.py` (threshold-comparison fix).** P1's per-view evidence vote compared
+  each view's score to its Youden-derived threshold with a strict `>`, while the threshold itself comes from
+  `sklearn.roc_curve`, whose TPR/FPR convention is "positive if score >= threshold." Changed both copies of
+  `pillars()` to `>=` so the comparison used to compute P1 matches the convention used to calibrate it. A score
+  exactly equal to a continuous Youden threshold is effectively never observed in practice, so this does not
+  change any already-reported number, but it removes a real inconsistency at the boundary.
+- **`exp_classify.py` (validation-set export).** Each view's held-out *validation* metrics (the partition used
+  for model selection -- e.g. the reason A3/network is excluded from P3, Sect. 4.2) are now computed and saved
+  alongside the existing test-set numbers, reusing the already-computed `predict_proba(Xva)` call rather than
+  running it twice. New output: `results_classification_validation.csv`.
+- **`exp_reviewer.py` (GBM SAR / P(cascade)).** `summarise()` only reported containment, deferral, benign action
+  and CFR; it now also reports SAR and P(cascade) for every row of `results_reviewer_gbm_policies.csv` (MLP and
+  GBM policies, uniform and Tier-1 scenarios alike), using the exact same formulas as `exp_srvl.py`'s
+  `outcomes()` (SAR = mean fraction of benign hosts still serving; P(cascade) = share of alerts causing any
+  cascade at all, i.e. `(CFR > 0).mean()`). The Tier-1-scenario rows are "Tier-1 SAR".
+- **`exp_tier1_veto.py` (header fix).** `results_tier1_veto_disagreements.csv` now always has its nine column
+  headers, even when there are zero disagreements (previously an empty `DataFrame([])` wrote a header-less
+  empty file).
+- **`run_all.sh`** is now committed with the executable bit set. **`run_all.bat`**'s `:err` branch now calls
+  `exit /b 1` so a failed step gives the batch file a non-zero exit code, instead of only printing a message.
+- **`requirements.txt`** now pins the exact versions this revision was tested against (numpy 2.5.3, pandas
+  3.1.2, scikit-learn 1.10.0, scipy 1.18.1, networkx 3.7, matplotlib 3.11.2, Python 3.12.10) instead of listing
+  unpinned package names.

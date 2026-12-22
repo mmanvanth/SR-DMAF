@@ -39,7 +39,7 @@ def pillars(A, split, cal):
     E = np.zeros_like(mu)
     for m in ("static", "behaviour", "network"):
         pm = 1 - A[m]["P" + split][:, 0]
-        E += cal["w"][m] * (pm > cal["t"][m])
+        E += cal["w"][m] * (pm >= cal["t"][m])
     E /= sum(cal["w"].values())
     cons = 1 - jsd(A["static"]["P" + split], A["behaviour"]["P" + split])
     return {"mu": mu, "var": var, "E": E, "cons": cons}

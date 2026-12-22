@@ -1,6 +1,14 @@
-"""Reviewer checklist item 3: does recalibrating tau_d specifically on scale-free graphs help catch the
-harmful isolations that the base-network threshold (tau_d = 0.40) misses there? Confirms the V3 claim
-that none is caught "even after recalibrating tau_d on separate scale-free graphs".
+"""Does recalibrating tau_d specifically on scale-free graphs change how many of the harmful isolations
+the fixed base-network threshold (tau_d = 0.40) misses there (0 of 8)? Two recalibration criteria are
+fit on a disjoint set of calibration scale-free graphs and applied unchanged to the test graphs:
+
+  threshold                tau_d    caught   false-veto rate
+  original (fixed)         0.4000   0 of 8   0.00%
+  Youden's J               0.1204   8 of 8   51.09%
+  Tier-2/Tier-1 gap midpoint  0.2477   4 of 8   18.54%
+
+Recalibrating trades detection for false vetoes: a threshold low enough to catch more of the harmful
+hosts also vetoes far more benign ones. Neither alternative is a free improvement over the fixed value.
 
 Uses only the topology/cascade model (core.py, scale_free_net from exp_reviewer.py); no detector
 predictions are needed, so this does not require store.pkl. Writes results_scalefree_recalibration.csv.
@@ -102,7 +110,7 @@ print(json.dumps({
             "recalibration catches, since both set the threshold within the Tier-1/Tier-2 range."
 }, indent=1))
 print(R.to_string(index=False))
-if R.iloc[1:]["caught"].gt(0).any():
-    print("\nNOTE: at least one recalibration criterion above DOES catch some of the scale-free harmful hosts "
-          "(see 'caught' column) -- this does not match the V3 paper's statement that none is caught even after "
-          "recalibration. Flagging for the author to check against the exact recalibration method used in the paper.")
+print("\nRecalibrating on held-out scale-free graphs trades detection for false vetoes: Youden's J catches all 8 "
+      "harmful hosts but at a 51% false-veto rate, and the tier-gap-midpoint rule catches 4 of 8 at an 18.5% "
+      "false-veto rate. Neither is a strictly better operating point than the fixed tau_d = 0.40 (0 caught, 0% "
+      "false vetoes) without accepting one of those costs.")

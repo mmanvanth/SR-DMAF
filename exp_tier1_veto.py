@@ -64,9 +64,11 @@ for seed, (p, rel, cal, yt) in PREP.items():
                          "CFR_pct": 100 * cfr.mean(), "n_alerts": len(a), "n_agree_with_other_rule": int(same.sum()),
                          "agreement_rate_pct": 100 * same.mean()})
 
+DISAGREEMENT_COLS = ["seed", "scenario", "alert_idx", "network_instance", "host_tier", "R", "tau_d",
+                     "action_cascade_risk_veto", "action_tier1_rule"]
 R = pd.DataFrame(rows)
 R.to_csv("results_tier1_veto.csv", index=False)
-D = pd.DataFrame(disagreements)
+D = pd.DataFrame(disagreements, columns=DISAGREEMENT_COLS)
 D.to_csv("results_tier1_veto_disagreements.csv", index=False)
 print(json.dumps({"n_seeds": len(PREP), "n_scenarios": 2, "n_alerts_per_seed_scenario": int(rows[0]["n_alerts"]),
                    "total_alerts_compared": sum(r["n_alerts"] for r in rows) // 2,

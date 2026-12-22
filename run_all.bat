@@ -19,3 +19,4 @@ echo Done. Result files (results_*.csv / *.json) are in this folder.
 goto :eof
 :err
 echo A step failed - see the message above.
+exit /b 1

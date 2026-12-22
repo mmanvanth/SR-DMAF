@@ -78,7 +78,7 @@ def report(r):
     print({k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()}, flush=True)
 
 
-results, store = [], {}
+results, val_results, store = [], [], {}
 for kind in ["group", "leaky"]:
     for seed in range(5):
         tr, va, te = split(kind, seed)
@@ -91,11 +91,14 @@ for kind in ["group", "leaky"]:
             m = MCDropoutMLP(X.shape[1], C, seed=seed)
             t0 = time.time()
             m.fit(Xtr, y[tr], Xva, y[va], C, metric=macro)
-            P = m.predict_proba(Xte)
+            Pva, P = m.predict_proba(Xva), m.predict_proba(Xte)
             r = {"split": kind, "seed": seed, "model": f"MLP-{name}", **metrics(y[te], P), **uq(P), "train_s": time.time() - t0}
             results.append(r); report(r)
+            # Validation-set metrics (model-selection partition, distinct from the test numbers above):
+            # this is what decides, e.g., that A3 (network) is excluded from P3 for its low validation macro-F1.
+            val_results.append({"split": kind, "seed": seed, "model": f"MLP-{name}", **metrics(y[va], Pva)})
             if kind == "group":
-                out[name] = {"model": m, "scaler": sc, "Pva": m.predict_proba(Xva), "Pte": P,
+                out[name] = {"model": m, "scaler": sc, "Pva": Pva, "Pte": P,
                              "MCva": m.mc_proba(Xva, 50) if name == "fused" else None,
                              "MCte": m.mc_proba(Xte, 50) if name == "fused" else None}
             if kind == "group" and name == "fused":
@@ -105,18 +108,23 @@ for kind in ["group", "leaky"]:
                 r = {"split": kind, "seed": seed, "model": "MLP-fused-binaryweighted", **metrics(y[te], mw.predict_proba(Xte)),
                      **uq(mw.predict_proba(Xte))}
                 results.append(r); report(r)
+                val_results.append({"split": kind, "seed": seed, "model": "MLP-fused-binaryweighted",
+                                     **metrics(y[va], mw.predict_proba(Xva))})
         XF = views["fused"]
         hgb = HistGradientBoostingClassifier(max_iter=300, random_state=seed, class_weight="balanced")
         hgb.fit(XF[tr], y[tr])
         P = hgb.predict_proba(XF[te])
         r = {"split": kind, "seed": seed, "model": "HGB-fused", **metrics(y[te], P), **uq(P)}
         results.append(r); report(r)
+        val_results.append({"split": kind, "seed": seed, "model": "HGB-fused", **metrics(y[va], hgb.predict_proba(XF[va]))})
         if kind == "group":
             hw = HistGradientBoostingClassifier(max_iter=300, random_state=seed, class_weight="balanced")
             hw.fit(XF[tr], y[tr], sample_weight=binary_weights(tr))
             P = hw.predict_proba(XF[te])
             r = {"split": kind, "seed": seed, "model": "HGB-fused-binaryweighted", **metrics(y[te], P), **uq(P)}
             results.append(r); report(r)
+            val_results.append({"split": kind, "seed": seed, "model": "HGB-fused-binaryweighted",
+                                 **metrics(y[va], hw.predict_proba(XF[va]))})
             # Reviewer point 4: GBM ensemble (bootstrap over training BINARIES) -> mean and variance for SRVL's P2
             rng = np.random.default_rng(1000 + seed)
             ub = np.unique(md5[tr])
@@ -133,10 +141,13 @@ for kind in ["group", "leaky"]:
             MCva, MCte = np.stack(MCva), np.stack(MCte)
             r = {"split": kind, "seed": seed, "model": f"HGB-ensemble{N_GBM}-fused", **metrics(y[te], MCte.mean(0)), **uq(MCte.mean(0))}
             results.append(r); report(r)
+            val_results.append({"split": kind, "seed": seed, "model": f"HGB-ensemble{N_GBM}-fused",
+                                 **metrics(y[va], MCva.mean(0))})
             out["gbm"] = {"MCva": MCva, "MCte": MCte}
             store[seed] = {"tr": tr, "va": va, "te": te, "agents": out}
 
 pd.DataFrame(results).to_csv("results_classification.csv", index=False)
+pd.DataFrame(val_results).to_csv("results_classification_validation.csv", index=False)
 with open("store.pkl", "wb") as f:
     pickle.dump({"store": store, "y": y, "fams": fams, "ransom_fams": ransom_fams, "info": info,
                  "md5": md5, "category": df.Category.values}, f)

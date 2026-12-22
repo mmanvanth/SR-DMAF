@@ -84,7 +84,7 @@ def pillars(A, split, cal):
     mu, var = pm_t.mean(0), pm_t.var(0)
     E = np.zeros_like(mu)
     for m in ("static", "behaviour", "network"):
-        E += cal["w"][m] * ((1 - A[m]["P" + split][:, 0]) > cal["t"][m])
+        E += cal["w"][m] * ((1 - A[m]["P" + split][:, 0]) >= cal["t"][m])
     E /= sum(cal["w"].values())
     return {"mu": mu, "var": var, "E": E, "cons": 1 - jsd(A["static"]["P" + split], A["behaviour"]["P" + split])}
 

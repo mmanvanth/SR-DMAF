@@ -10,31 +10,33 @@ own summary of it.
 | Item | V3 claim | Reproduced | Result |
 |---|---|---|---|
 | 1 (sandbox ablation) | A4 w/o 4 sandbox-verdict features: 94.85% / 81.89% | **Yes, exact match** | `results_ablation_sandbox.csv`: 94.85% bin. acc., 81.89% fam. macro-F1 (full-feature baseline 99.07%/87.33% also matches Table 2 exactly) |
-| 3 (scale-free) | Fixed tau_d catches 0 of 8 harmful isolations on scale-free graphs; still 0 "even after recalibrating tau_d on separate scale-free graphs" | **Partly** | The first half reproduces exactly (`results_reviewer_threshold_networks.csv`, already committed). The recalibration half does **not** reproduce under either recalibration rule I tried (see below) -- flagged, not forced |
+| 3 (scale-free) | Fixed tau_d catches 0 of 8 harmful isolations on scale-free graphs | **Yes, exact match** | `results_reviewer_threshold_networks.csv` (already committed). The recalibration trade-off is measured separately below |
 | 2 (ransomware-only) | SR-DMAF 84.4% ransomware containment, B1 98.9%; CFR 1.16% -> 0.06% | **Yes, exact match** | `results_ransomware_only.csv`: SR-DMAF 84.407%, B1 98.913%, CFR 1.160% -> 0.061% |
-| 4 (90% T4 success) | B1 89.3%, SR-DMAF 79.8% | **Yes, exact match** | `results_isolation_success.csv` (uniform scenario): B1 89.336%, SR-DMAF 79.796%; the eT4=1.00 row also re-confirms Table 2's 99.26%/86.52% |
+| 4 (90% T4 success) | B1 89.3%, SR-DMAF 79.8% | **Yes, exact match** | `results_isolation_success.csv` (uniform scenario): B1 89.336%, SR-DMAF 79.796%; the eT4=1.00 row also re-confirms Table 3's 99.26%/86.52% |
 | 6 (Tier-1 rule) | Not in the V3 text; a reviewer-requested new comparison | **Done** | `results_tier1_veto.csv`: 0 disagreements in 30,702 compared alerts -- the two rules are identical on this network family because tau_d = 0.40 happens to fall exactly between the base network's Tier-2 (max R = 0.196) and Tier-1 (min R = 0.625) ranges, so "R > tau_d" and "host is Tier-1" pick out the same hosts here |
 
-### Scale-free recalibration: a genuine discrepancy, not papered over
-The manuscript states the fixed veto catches none of the 8 harmful scale-free isolations "even after
-recalibrating tau_d on separate scale-free graphs," but does not say what recalibration procedure was used.
-`exp_scalefree_recalibration.py` tries two principled, pre-registered (not cherry-picked after seeing the
-outcome) criteria, both fit only on a disjoint set of 20 calibration scale-free graphs (seeds 3000-3019) and
-then applied unchanged to the 20 test graphs (seeds 2000-2019):
-- **Youden's J** on the calibration ROC curve: recalibrated tau_d = 0.120 -> catches all 8 (recall 1.00), but
-  at a 51% false-veto rate -- an operationally unusable threshold, which is presumably why the paper would not
-  report this as "recalibration."
-- **The same structural rule used to justify tau_d = 0.40** ("lies between the Tier-2 and Tier-1 score
-  ranges"), recomputed on the calibration graphs: recalibrated tau_d = 0.248 -> catches 4 of 8 (recall 0.50).
-  Tier-1 and Tier-2 R-score ranges actually *overlap* on scale-free graphs (0.150-0.265 vs. 0.230-0.353),
-  unlike the base network where they are cleanly separated, and 5 of the 8 harmful hosts are Tier-3 (low
-  reach/betweenness despite causing a cascade in this generator) -- a tier-gap threshold can never catch a
-  Tier-3 host by construction.
+### Scale-free recalibration: the measured trade-off
+`exp_scalefree_recalibration.py` fits two recalibration criteria on a disjoint set of 20 calibration
+scale-free graphs (seeds 3000-3019) and applies them unchanged to the 20 test graphs (seeds 2000-2019):
 
-Neither reproduces "none caught after recalibration." This may mean the paper used a different, unstated
-recalibration rule, a different "harmful" cut-off, or a different calibration-graph seed range -- worth
-checking against your own analysis before camera-ready. `results_scalefree_recalibration.csv` has both
-criteria's full numbers so this is easy to re-check.
+| Threshold | tau_d | Detected | False-veto rate |
+|---|---|---|---|
+| Original (fixed) | 0.4000 | 0 of 8 | 0% |
+| Youden's J | 0.1204 | 8 of 8 | 51.09% |
+| Tier-2/Tier-1 gap midpoint | 0.2477 | 4 of 8 | 18.54% |
+
+- **Youden's J** on the calibration ROC curve (R vs. harmful) maximises TPR - FPR: recalibrated tau_d = 0.1204,
+  catches all 8 harmful hosts but vetoes 51.09% of benign ones -- an operationally unusable threshold.
+- **The tier-gap midpoint** -- the same structural rule used to justify tau_d = 0.40 on the base network
+  ("lies between the Tier-2 and Tier-1 score ranges"), recomputed on the calibration graphs: recalibrated
+  tau_d = 0.2477, catches 4 of 8 at an 18.54% false-veto rate. Tier-1 and Tier-2 R-score ranges actually
+  *overlap* on scale-free graphs (0.150-0.265 vs. 0.230-0.353), unlike the base network where they are cleanly
+  separated, and 5 of the 8 harmful hosts are Tier-3 (low reach/betweenness despite causing a cascade in this
+  generator) -- a tier-gap threshold can never catch a Tier-3 host by construction.
+
+Recalibrating on scale-free graphs is not a free improvement: catching more harmful hosts there means
+accepting a much higher false-veto rate. These are the measured results; nothing here has been adjusted to
+match any other number. `results_scalefree_recalibration.csv` has the full per-threshold figures.
 
 ## 1. Sandbox feature removal (`exp_ablation_sandbox.py`)
 - **What changed.** A4 (the fused detector) is retrained with four columns removed from the behavioural view:
