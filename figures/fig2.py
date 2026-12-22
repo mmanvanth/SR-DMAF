@@ -38,7 +38,10 @@ arr(ax,4.65,1.47,5.2,1.47); arr(ax,4.65,0.45,5.2,0.45,c='#5b3a8a')
 box(ax,8.55,3.7,3.4,2.95,fc='#e3f2e6',ec='#2e7d32'); ax.text(10.25,6.3,'HIGH → A6 response planner',ha='center',fontsize=FS,weight='bold')
 for i,t in enumerate(['T1 process freeze','T2 SDN micro-segmentation','T3 filtered proxy tunnel','T4 hard isolation (only if\n     $R_{cascade}(v)\\leq\\tau_d$)']):
     ax.text(8.7,5.85-i*0.52,t,fontsize=FS,va='top',linespacing=1.1)
-box(ax,8.55,2.0,3.4,1.3,'MEDIUM → T1 only;\nprobe and re-score',fc='#fdebd3',ec='#b86e00')
+box(ax,8.55,2.0,3.4,1.3,'MEDIUM → T1 process\nfreeze only; if encryption\ncontinues, escalate to\nSOC analyst',fc='#fdebd3',ec='#b86e00')
 box(ax,8.55,0.05,3.4,1.55,'LOW → no disruptive\naction; escalate to SOC\nwith the audit trace',fc='#f8d7d4',ec='#b22222')
 arr(ax,7.95,5.1,8.55,5.1,c='#2e7d32'); arr(ax,7.95,2.65,8.55,2.65,c='#b86e00'); arr(ax,7.95,0.8,8.55,0.8,c='#b22222')
+ax.add_patch(FancyArrowPatch((9.1,2.0),(9.1,1.6),arrowstyle='-|>',mutation_scale=5,color='#b86e00',lw=0.6,
+                              linestyle=(0,(2,1.5)),connectionstyle='arc3,rad=-0.3',shrinkA=0,shrinkB=0))
+ax.text(10.6,1.78,'T1 fails\n(prob. $1-e_{T1}$)',fontsize=FS-0.8,color='#b86e00',ha='left',va='center')
 fig.subplots_adjust(0.005,0.005,0.995,0.995); fig.savefig('fig/fig2_architecture.png',dpi=400); print('ok')

@@ -97,3 +97,38 @@ Loads `store.pkl` and reuses the functions of `exp_sensitivity.py` (same trick a
 - Point 7a: unseen same-generator networks: recall 0.86, precision 0.24. Scale-free: 8 harmful hosts out of
   1,200, ROC-AUC 0.78, τ_d catches none → state as a limitation.
 - Point 7b: at 1% prevalence, precision of automatic actions is 45% for B1 and 89% for SR-DMAF.
+
+## 22 December 2026 revision: V3 GitHub update checklist
+
+Checked against the actual V3 manuscript ("SR-DMAF corrected paper v3.docx"), not just a summary of it.
+Full methodology notes (splits, seeds, denominators, assumptions) are in `V3_CHECKLIST_NOTES.md`.
+
+- **`exp_ablation_sandbox.py` (new).** Retrains A4 (MLP) and the HGB baseline on the fused view with four
+  sandbox-verdict columns removed (`processes_malicious`, `processes_suspicious`, `files_malicious`,
+  `files_suspicious`), same hash-grouped splits/seeds as `exp_classify.py`. **Reproduces the paper's claim
+  exactly**: 94.85% binary accuracy, 81.89% family macro-F1 (full-feature baseline 99.07%/87.33% also matches
+  Table 2). Output: `results_ablation_sandbox.csv`.
+- **`exp_ransomware_only.py` (new).** Same policy evaluation as `exp_srvl.py`/`exp_sensitivity.py`, restricted
+  to test rows whose Category is Ransomware or Benign (RAT/Stealer/Trojan rows dropped). Reuses `store.pkl`;
+  no retraining. **Reproduces the paper's claim exactly**: SR-DMAF 84.407% ransomware containment, B1 98.913%,
+  CFR 1.160% -> 0.061%. Output: `results_ransomware_only.csv`.
+- **`exp_isolation_success.py` (new).** Same policies and base network as `exp_sensitivity.py`, with T4's own
+  success probability lowered from 1.00 to 0.90 (e_G = 0.95, e_T1 = 0.80 unchanged). **Reproduces the paper's
+  claim exactly**: 89.336% (B1) and 79.796% (SR-DMAF) containment on the uniform-host scenario; the e_T4 = 1.00
+  row also re-confirms Table 2's 99.26%/86.52%. Output: `results_isolation_success.csv`.
+- **`exp_tier1_veto.py` (new).** A reviewer-requested baseline not in the V3 text: "B4", identical to SR-DMAF
+  except it blocks hard isolation of any Tier-1 host outright instead of checking the cascade-risk score R
+  against tau_d. **0 disagreements in 30,702 compared alerts**: on the base network, tau_d = 0.40 happens to
+  fall exactly between the Tier-2 (max R = 0.196) and Tier-1 (min R = 0.625) score ranges, so the two rules
+  pick out the same hosts here -- confirms the "earlier check." Outputs: `results_tier1_veto.csv`,
+  `results_tier1_veto_disagreements.csv` (empty).
+- **`exp_scalefree_recalibration.py` (new).** Checks the V3 claim that recalibrating tau_d on separate
+  scale-free graphs still catches none of the 8 harmful isolations. **Does not reproduce** under either of two
+  principled recalibration rules tried (Youden's J: catches 8/8 at a 51% false-veto rate; the same Tier-2/Tier-1
+  gap rule used to justify tau_d = 0.40: catches 4/8, since Tier-1/Tier-2 R ranges overlap on scale-free graphs
+  and most harmful hosts there are Tier-3). Flagged in `V3_CHECKLIST_NOTES.md` rather than forced to match.
+  Output: `results_scalefree_recalibration.csv`.
+- **`figures/fig2.py`.** MEDIUM path now reads "T1 process freeze only; if encryption continues, escalate to
+  SOC analyst" with a dashed arrow to the LOW/escalation box, matching the paper's Fig. 1 caption and the
+  T1-then-escalate behaviour in `exp_reviewer.py`'s point-5 model (previously said "probe and re-score", which
+  isn't how the code behaves).

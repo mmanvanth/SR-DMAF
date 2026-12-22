@@ -26,10 +26,24 @@ Run everything with `run_all.bat` (Windows) or `./run_all.sh` (Linux/macOS), or 
 | 5 | `exp_riskscore.py` | `results_riskscore.json` | Sect. 6.3 (risk-score evaluation, veto metrics at tau_d) |
 | 6 | `exp_stats_side.py` | `results_stats_side.json` | Sect. 6.4 (side effects of graduated actions) |
 | 7 | `exp_reviewer.py` | `results_reviewer*.csv`, `results_reviewer.json` | Table 3 (GBM rows), Table 4, Sect. 6.2 (cluster-bootstrap CIs), Sect. 6.3 (unseen and scale-free networks) |
+| 8 | `exp_ablation_sandbox.py` | `results_ablation_sandbox.csv` | A4 retrained without the four sandbox-verdict features (`processes_malicious`, `processes_suspicious`, `files_malicious`, `files_suspicious`); detection accuracy / family macro-F1 without them, vs. the full-feature numbers in `results_classification.csv` |
+| 9 | `exp_ransomware_only.py` | `results_ransomware_only.csv` | Containment, deferral, benign-action and CFR for B1/B2/B3/SR-DMAF restricted to actual ransomware alerts plus benign alerts (RAT/Stealer/Trojan test rows excluded) |
+| 10 | `exp_isolation_success.py` | `results_isolation_success.csv` | Containment/benign-action/CFR with T4 (hard isolation) success lowered from 1.00 to 0.90, e_G = 0.95 and e_T1 = 0.80 unchanged |
+| 11 | `exp_tier1_veto.py` | `results_tier1_veto.csv`, `results_tier1_veto_disagreements.csv` | SR-DMAF's cascade-risk veto (R > tau_d) vs. a baseline that instead blocks hard isolation of any Tier-1 host; per-alert agreement rate and any alerts where the two rules disagree |
+| 12 | `exp_scalefree_recalibration.py` | `results_scalefree_recalibration.csv` | Whether recalibrating tau_d on a disjoint set of scale-free graphs changes the "0 of 8 harmful isolations caught" finding in step 7's scale-free row -- see the caveat below |
 
-Steps 2–7 reuse the predictions stored by step 1 and do not retrain the agents. `results/` holds the exact result
-files reported in the paper. `exp_stats_side.py` also reports the alert-level bootstrap of the submitted version;
-the paper's confidence intervals now come from the cluster bootstrap in `exp_reviewer.py`.
+Steps 2–7 reuse the predictions stored by step 1 and do not retrain the agents. Steps 9–11 also reuse `store.pkl`;
+steps 8 and 12 need neither `store.pkl` (12 only needs the topology/cascade model, not the detector) nor retraining
+of anything else. `results/` holds the exact result files reported in the paper. `exp_stats_side.py` also reports
+the alert-level bootstrap of the submitted version; the paper's confidence intervals now come from the cluster
+bootstrap in `exp_reviewer.py`.
+
+Steps 8–12 answer the GitHub update checklist for the V3 revision. All of them reproduce the paper's numbers
+exactly **except** step 12: the paper states that recalibrating tau_d on separate scale-free graphs still catches
+none of the 8 harmful isolations, but neither of two principled recalibration rules I tried reproduces that (one
+catches all 8, at an unusable false-veto rate; the other catches 4 of 8). See `V3_CHECKLIST_NOTES.md` for the
+full comparison -- this is flagged for the authors to check against their own recalibration method, not silently
+forced to match.
 
 ## Figures
 Run from this folder, e.g. `python figures/fig2.py`; images are written to `fig/`. Fig. 1 of the paper (architecture)
